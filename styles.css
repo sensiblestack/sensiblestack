@@ -213,6 +213,14 @@ a.brandname:hover{color:var(--amber-dark)}
     overflow:hidden;
     text-overflow:ellipsis;
   }
+  .sticky-cta-name .small{
+    display:block;
+    white-space:normal;
+    font-weight:500;
+    font-size:11px;
+    line-height:1.25;
+    opacity:.9;
+  }
   .sticky-cta .btn{
     flex:0 0 auto;
     margin:0;
