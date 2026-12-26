@@ -70,14 +70,27 @@ def chrome_bin() -> str:
 
 
 def discover() -> list[tuple[Path, str, str]]:
-    """Pages that receive a share image: home, reviews, comparisons, guides."""
+    """Pages that receive a share image: every indexable content page."""
     pages: list[tuple[Path, str, str]] = [(ROOT / "index.html", "home", "home")]
-    for section, kind in (("tools", "review"), ("compare", "comparison"), ("guides", "guide")):
+    for section, kind in (
+        ("tools", "review"),
+        ("compare", "comparison"),
+        ("guides", "guide"),
+        ("journal", "journal"),
+        ("for", "segment"),
+    ):
+        idx = ROOT / section / "index.html"
+        if idx.exists():
+            pages.append((idx, section, "index"))
         for path in sorted((ROOT / section).glob("*/index.html")):
             pages.append((path, f"{section}-{path.parent.name}", kind))
     setup = ROOT / "setup" / "highlevel" / "index.html"
     if setup.exists():
         pages.append((setup, "setup-highlevel", "guide"))
+    for slug in ("about", "how-we-rate", "contact", "privacy", "affiliate-disclosure"):
+        page = ROOT / slug / "index.html"
+        if page.exists():
+            pages.append((page, slug, "page"))
     return pages
 
 
@@ -261,6 +274,7 @@ def save_jpeg(png_path: Path, jpg_path: Path) -> int:
 
 
 def upsert_meta(source: str, url: str) -> str:
+    import json
     if 'property="og:image"' not in source:
         sys.exit("Page is missing og:image.")
     if '<meta name="twitter:card"' not in source:
@@ -292,20 +306,45 @@ def upsert_meta(source: str, url: str) -> str:
     card_tag = '<meta name="twitter:card" content="summary_large_image">'
     if card_tag not in updated:
         sys.exit("Could not rewrite twitter:card.")
-    updated = updated.replace(
-        card_tag,
-        card_tag + f'\n<meta name="twitter:image" content="{url}">',
-        1,
-    )
+    extra_twitter = f'\n<meta name="twitter:image" content="{url}">'
+    if 'name="twitter:title"' not in updated:
+        og_t = re.search(r'<meta property="og:title" content="([^"]*)">', updated)
+        if og_t:
+            extra_twitter += f'\n<meta name="twitter:title" content="{og_t.group(1)}">'
+    if 'name="twitter:description"' not in updated:
+        og_d = re.search(r'<meta property="og:description" content="([^"]*)">', updated)
+        if og_d:
+            extra_twitter += f'\n<meta name="twitter:description" content="{og_d.group(1)}">'
+    updated = updated.replace(card_tag, card_tag + extra_twitter, 1)
+
+    def upgrade_jsonld(match: re.Match[str]) -> str:
+        data = json.loads(match.group(1))
+        changed = False
+        nodes = data.get("@graph", [data])
+        for node in nodes:
+            if node.get("@type") in ("Article", "Review", "BlogPosting", "HowTo"):
+                img = node.get("image")
+                if img == f"{SITE}/assets/brand/icon-300.png" or (isinstance(img, dict) and img.get("url") != url):
+                    node["image"] = {"@type": "ImageObject", "url": url, "width": WIDTH, "height": HEIGHT}
+                    changed = True
+        if changed:
+            return '<script type="application/ld+json">' + json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "</script>"
+        return match.group(0)
+
+    updated = re.sub(r'<script type="application/ld\+json">(.*?)</script>', upgrade_jsonld, updated, flags=re.S)
     return updated
 
 
 def main() -> None:
+    only_missing = "--only-missing" in sys.argv[1:]
     chrome = chrome_bin()
     OG_DIR.mkdir(parents=True, exist_ok=True)
     pages = discover()
+    if only_missing:
+        pages = [(p, slug, kind) for p, slug, kind in pages if not (OG_DIR / f"{slug}.jpg").exists()]
     if not pages:
-        sys.exit("No pages to render.")
+        print("No pages to render.")
+        return
     with tempfile.TemporaryDirectory(prefix="ss-og-") as tmp:
         tmp_path = Path(tmp)
         sample = tmp_path / "sample.html"

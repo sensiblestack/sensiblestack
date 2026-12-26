@@ -649,6 +649,14 @@ nav.main>.hasdrop.is-current>a{color:var(--teal-dark);border-bottom-color:var(--
 .cat-group[hidden],.card[hidden]{display:none !important}
 .grid.grid-duo{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:640px){.grid.grid-duo{grid-template-columns:1fr}}
+.card h2{margin:4px 0 8px;font-size:19px;line-height:1.3;letter-spacing:-.01em}
+.card h2::after{display:none}
+.card h2 a{color:var(--teal-dark);text-decoration:none}
+.card h2 a:hover{color:var(--amber-dark)}
+figure.fig{margin:24px 0}
+figure.fig picture{display:block}
+figure.fig img{display:block;width:auto;max-width:100%;height:auto;max-height:680px;object-fit:contain;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);background:#fff}
+figure.fig figcaption{font-size:13.5px;line-height:1.5;color:var(--muted);margin-top:8px;max-width:76ch}
 
 /* Full reduced-motion support */
 @media (prefers-reduced-motion: reduce){
